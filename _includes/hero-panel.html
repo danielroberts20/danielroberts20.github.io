@@ -10,9 +10,25 @@
   {% endif %}
 {% endfor %}
 
+{% comment %}
+  The trip is one period in TravelNet. meta.trip_start and meta.trip_end are a published mirror of it (the periods
+  table owns them; trip_end is null while the trip is open). next: before trip_start. finished: after trip_end.
+{% endcomment %}
+{% assign trip_state = "current" %}
+{% if travel.meta.trip_start and today < travel.meta.trip_start %}
+  {% assign trip_state = "next" %}
+{% elsif travel.meta.trip_end and today > travel.meta.trip_end %}
+  {% assign trip_state = "finished" %}
+{% endif %}
+{% assign days_label = "days on road" %}
+
 {% if current_leg %}
   {% assign dep_ts = travel.meta.trip_start | date: "%s" | plus: 0 %}
   {% assign now_ts = today | date: "%s" | plus: 0 %}
+  {% if trip_state == "finished" %}
+    {% comment %} Stop counting at the end of the trip. {% endcomment %}
+    {% assign now_ts = travel.meta.trip_end | date: "%s" | plus: 0 %}
+  {% endif %}
   {% assign diff_s = now_ts | minus: dep_ts %}
   {% assign days_on_road = diff_s | divided_by: 86400 %}
   {% assign stat_km = current_leg.display.km_cumulative %}
@@ -27,6 +43,14 @@
   {% assign stat_location = travel.meta.display.location %}
   {% assign active_lon = travel.meta.map.lon %}
   {% assign active_lat = travel.meta.map.lat %}
+{% endif %}
+
+{% if trip_state == "next" %}
+  {% comment %} Before departure: count down instead of showing a dash. {% endcomment %}
+  {% assign dep_ts = travel.meta.trip_start | date: "%s" | plus: 0 %}
+  {% assign now_ts = today | date: "%s" | plus: 0 %}
+  {% assign days_on_road = dep_ts | minus: now_ts | divided_by: 86400 %}
+  {% assign days_label = "days to go" %}
 {% endif %}
 
 {% assign last_seg_idx = travel.map_route.size | minus: 2 %}
@@ -50,8 +74,8 @@
     </div>
     <div class="trip-stats-grid">
       <div class="trip-stat">
-        <span class="trip-stat__value">{% if current_leg %}{{ days_on_road }}{% else %}—{% endif %}</span>
-        <span class="trip-stat__label">days on road</span>
+        <span class="trip-stat__value">{% if current_leg or trip_state == "next" %}{{ days_on_road }}{% else %}—{% endif %}</span>
+        <span class="trip-stat__label">{{ days_label }}</span>
       </div>
       <div class="trip-stat">
         <span class="trip-stat__value">{% if stat_countries > 0 %}{{ stat_countries }}{% else %}—{% endif %}</span>
